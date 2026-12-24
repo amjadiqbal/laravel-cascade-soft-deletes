@@ -1,0 +1,32 @@
+# laravel-cascade-soft-deletes
+
+> Soft deletes + cascading delete/restore/force delete for Laravel Rust (crate `laravel-rust` 0.5, lib `laravel`).
+> Laravel Rust has only `table.soft_deletes()` (a nullable `deleted_at`); this crate adds the behaviour.
+
+## Setup
+- `cargo add laravel-cascade-soft-deletes`; import `laravel_cascade_soft_deletes::*`.
+- Build a `Cascade` graph of `Table`s; register `CascadeServiceProvider::new(graph)` in `with_providers`; handlers take `Inject<Cascade>`.
+- Every relation's child table must also be declared with `.table(..)`; `cascade.validate()` checks it.
+
+## Graph
+- `Table::new("posts")` soft, key `id` i64, column `deleted_at`. `Table::model::<Post>()` uses the model's table/key.
+- `.hard()` no soft-delete column. `.keyless()` for pivot tables (no relations allowed). `.key("uuid", KeyKind::Uuid)`.
+- `.has_many(child, fk)` / `.has_one` cascade; `.morph_many(child, type_col, id_col, type_value)`; `.pivot(pivot, fk)` detaches;
+  `.restrict(child, fk)` refuses while live rows exist; `.nullify(child, fk)` sets fk NULL.
+
+## Operations (all `async`, return `laravel::Result<Report>`)
+- `cascade.delete(table, target)`, `cascade.restore(table, target)`, `cascade.force_delete(table, target)`.
+- `cascade.plan(Operation::Delete|Restore|ForceDelete, table, target)`: dry run, writes nothing, `report.blocked` lists restricts.
+- Target: `42_i64`, `vec![..]`, `"text"`, `Uuid`, `Keys`, or a `Condition` like `col("user_id").eq(7)`.
+- Models: `use SoftDeletes;` then `post.soft_delete(&cascade)`, `.restore(&cascade)`, `.force_delete(&cascade)`, `.plan_cascade(&cascade, op)`.
+- `cascade.acting_as("user:1")` records the actor. `Report::{total, rows, rows_by, is_allowed}`.
+- Errors: `err.downcast_ref::<CascadeError>()` -> `Restricted`, `TooDeep`, `UnknownTable`, `KeylessParent`, `NotSoftDeletable`, `KeyKindMismatch`.
+
+## Rules
+- One transaction per operation; restrict checks happen before any write; any error writes nothing.
+- Restore default `RestoreMode::Matched`: only children whose `deleted_at` equals the parent's (trashed by that cascade).
+- Soft-deleting a parent hard-deletes children in `.hard()` tables (pivots). Force delete removes trashed rows too.
+- Filter live rows yourself in queries: `.filter(without_trashed())` / `only_trashed()`.
+- Events after commit: `events::{CascadeDeleted, CascadeRestored, CascadeForceDeleted, CascadeAudited}` (field `report`).
+- Env: CASCADE_CHUNK_SIZE=500, CASCADE_MAX_DEPTH=64, CASCADE_RESTORE=matched|all, CASCADE_EVENTS=true, CASCADE_CONNECTION.
+- Tests: `testing::{assert_trashed, assert_not_trashed, assert_missing, assert_touched}`.
