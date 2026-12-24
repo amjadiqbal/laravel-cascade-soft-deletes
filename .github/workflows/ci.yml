@@ -86,7 +86,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --features laravel/database-postgres --test cascade -- --test-threads=1
+      - run: cargo test --features postgres --test cascade -- --test-threads=1
 
   mysql:
     name: test (MySQL)
@@ -114,7 +114,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --features laravel/database-mysql --test cascade -- --test-threads=1
+      - run: cargo test --features mysql --test cascade -- --test-threads=1
 
   msrv:
     name: MSRV 1.99
@@ -151,7 +151,7 @@ jobs:
           toolchain: nightly
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: docs.rs-style build
-        run: cargo doc --no-deps
+        run: cargo doc --no-deps --features sqlite
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
 
@@ -166,7 +166,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo package --list
-      - run: cargo package
+      - run: cargo package --features sqlite
 
   consumer:
     name: fresh Laravel Rust app (packaged crate, ${{ matrix.db }})
